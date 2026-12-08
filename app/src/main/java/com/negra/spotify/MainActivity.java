@@ -11,7 +11,7 @@ import android.widget.*;
 
 public class MainActivity extends Activity {
     private SharedPreferences p;
-    private Button on, tiempo;
+    private Button on, tiempo, apps;
     private TextView estado;
     private LinearLayout l;
 
@@ -23,13 +23,14 @@ public class MainActivity extends Activity {
         l.setGravity(Gravity.CENTER);
         l.setPadding(0, dp(20), 0, dp(20));
         texto("\u263E  Pantalla Negra", 30, 0xFFFFFFFF);
-        texto("Tu música sigue, la pantalla descansa", 14, 0xFF9CA3AF);
+        texto("Tu música o radio sigue, la pantalla descansa", 14, 0xFF9CA3AF);
         estado = texto("", 14, 0xFFA78BFA);
         on = boton("", () -> { p.edit().putBoolean("on", !p.getBoolean("on", true)).apply(); servicio(); });
         tiempo = boton("", () -> {
             int m = p.getInt("min", 5);
             p.edit().putInt("min", m == 1 ? 5 : m == 5 ? 10 : m == 10 ? 15 : 1).apply();
         });
+        apps = boton("", () -> startActivity(new Intent(this, AppsActivity.class)));
         boton("1. Permitir acceso de uso", () -> abrir(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         boton("2. Permitir mostrar sobre otras apps", () -> abrir(new Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
@@ -100,6 +101,8 @@ public class MainActivity extends Activity {
             + "\nÚltima app detectada: " + (Vigia.activo == null || Vigia.activo.ultima.isEmpty()
                 ? "ninguna" : Vigia.activo.ultima));
         on.setText(p.getBoolean("on", true) ? "ACTIVADA (pulsa para desactivar)" : "DESACTIVADA (pulsa para activar)");
+        java.util.Set<String> el = Apps.leer(this);
+        apps.setText("Elegir apps (" + el.size() + ")  \u2192  agregar o quitar");
         tiempo.setText("Oscurecer a los " + p.getInt("min", 5) + " min");
     }
 }

@@ -69,10 +69,11 @@ public class Vigia extends Service {
     private void revisar() {
         leerApp();
         boolean musica = getSystemService(AudioManager.class).isMusicActive();
-        boolean spotify = ultima.startsWith("com.spotify");
-        boolean sonando = spotify && musica;
-        // conectada: Spotify abierto, o sonando de fondo
-        boolean ahora = delante.startsWith("com.spotify") || sonando;
+        java.util.Set<String> elegidas = Apps.leer(this);
+        boolean deLista = Apps.coincide(elegidas, ultima);
+        boolean sonando = deLista && musica;
+        // conectada: una app elegida abierta, o sonando de fondo
+        boolean ahora = Apps.coincide(elegidas, delante) || sonando;
         if (ahora != conectada) {
             conectada = ahora;
             avisar(ahora ? "Pantalla Negra conectada" : "Pantalla Negra desconectada");
