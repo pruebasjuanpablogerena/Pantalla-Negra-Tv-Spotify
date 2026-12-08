@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     private void pintar() {
         AppOpsManager a = getSystemService(AppOpsManager.class);
         boolean uso = a.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
-            Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
+            android.os.Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
         estado.setText("Acceso de uso: " + (uso ? "SÍ" : "NO")
             + "   Mostrar encima: " + (Settings.canDrawOverlays(this) ? "SÍ" : "NO"));
         on.setText(p.getBoolean("on", true) ? "ACTIVADA (pulsa para desactivar)" : "DESACTIVADA (pulsa para activar)");
