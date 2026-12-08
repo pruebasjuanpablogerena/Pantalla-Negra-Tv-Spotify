@@ -16,8 +16,9 @@ public class Vigia extends Service {
     private boolean negra, prueba, pulsada;
     private long desde, revisado;
     private int silencio;
-    private String ultima = "";
-    private boolean enInicio, conectada;
+    String ultima = "";
+    private String delante = "";
+    private boolean conectada;
     private final android.content.BroadcastReceiver inicio = new android.content.BroadcastReceiver() {
         @Override public void onReceive(android.content.Context c, Intent i) {
             if (negra) { prueba = false; quitar(); }
@@ -25,7 +26,7 @@ public class Vigia extends Service {
     };
 
     private final Runnable ciclo = new Runnable() {
-        @Override public void run() { revisar(); h.postDelayed(this, 5000); }
+        @Override public void run() { revisar(); h.postDelayed(this, 2000); }
     };
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -35,7 +36,7 @@ public class Vigia extends Service {
         NotificationChannel c = new NotificationChannel("v", "Vigilancia", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(c);
         startForeground(1, new Notification.Builder(this, "v")
-            .setContentTitle("Pantalla Negra activa").setSmallIcon(R.drawable.banner).build());
+            .setContentTitle("Pantalla Negra activa").setSmallIcon(R.drawable.icono).build());
         revisado = System.currentTimeMillis() - 12 * 3600000L;
         h.post(ciclo);
         android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
@@ -54,7 +55,10 @@ public class Vigia extends Service {
             ev.getNextEvent(e);
             String p = e.getPackageName();
             if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED)
-                enInicio = p.contains("launcher");
+            {
+                if (!p.contains("systemui") && !p.contains("ambient") && !p.contains("backdrop")
+                    && !p.contains("dreamx")) delante = p;
+            }
             if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED && !p.equals(getPackageName())
                 && !p.contains("launcher") && !p.contains("ambient") && !p.contains("backdrop")
                 && !p.contains("dreamx") && !p.contains("systemui")) ultima = p;
@@ -68,7 +72,7 @@ public class Vigia extends Service {
         boolean spotify = ultima.startsWith("com.spotify");
         boolean sonando = spotify && musica;
         // conectada: Spotify abierto, o sonando de fondo
-        boolean ahora = spotify && (!enInicio || musica);
+        boolean ahora = delante.startsWith("com.spotify") || sonando;
         if (ahora != conectada) {
             conectada = ahora;
             avisar(ahora ? "Pantalla Negra conectada" : "Pantalla Negra desconectada");
@@ -78,7 +82,7 @@ public class Vigia extends Service {
             silencio = 0;
             if (vista == null) { desde = SystemClock.elapsedRealtime(); poner(false); }
             else if (!negra && SystemClock.elapsedRealtime() - desde >= espera) poner(true);
-        } else if (!prueba && vista != null && ++silencio >= 2) quitar();
+        } else if (!prueba && vista != null && ++silencio >= 4) quitar();
     }
 
     private void avisar(String texto) {
