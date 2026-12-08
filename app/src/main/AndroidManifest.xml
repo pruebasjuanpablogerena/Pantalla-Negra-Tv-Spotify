@@ -11,7 +11,7 @@
     <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent>
     <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
   </queries>
-  <application android:label="Pantalla Negra" android:icon="@drawable/icono" android:banner="@drawable/portada" android:theme="@android:style/Theme.Material.NoActionBar">
+  <application android:label="Centro TV" android:icon="@drawable/icono" android:banner="@drawable/portada" android:theme="@android:style/Theme.Material.NoActionBar">
     <activity android:name=".MainActivity" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

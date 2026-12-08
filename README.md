@@ -1,2 +1,2 @@
-# Pantalla Negra automatica
+# Centro TV
 Abre la app y concede los permisos 1 y 2. Luego pon musica en Spotify.

@@ -36,16 +36,16 @@ public class Vigia extends Service {
         NotificationChannel c = new NotificationChannel("v", "Vigilancia", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(c);
         startForeground(1, new Notification.Builder(this, "v")
-            .setContentTitle("Pantalla Negra activa").setSmallIcon(R.drawable.icono).build());
+            .setContentTitle("Centro TV activa").setSmallIcon(R.drawable.icono).build());
         revisado = System.currentTimeMillis() - 12 * 3600000L;
         h.post(ciclo);
-        avisar("Pantalla Negra activada");
+        avisar("Centro TV activada");
         android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(inicio, f, RECEIVER_EXPORTED);
         else registerReceiver(inicio, f);
     }
 
-    @Override public void onDestroy() { unregisterReceiver(inicio); h.removeCallbacks(ciclo); quitar(); activo = null; avisar("Pantalla Negra desactivada"); }
+    @Override public void onDestroy() { unregisterReceiver(inicio); h.removeCallbacks(ciclo); quitar(); activo = null; avisar("Centro TV desactivada"); }
 
     /** Última app abierta, sin contar inicio, protector ni esta app. */
     private void leerApp() {
@@ -87,7 +87,7 @@ public class Vigia extends Service {
         boolean ahora = elegida(delante) || sonando;
         if (ahora != conectada) {
             conectada = ahora;
-            avisar(ahora ? "Pantalla Negra conectada con " + nombre(ultima) : "Pantalla Negra desconectada");
+            avisar(ahora ? "Centro TV conectada con " + nombre(ultima) : "Centro TV desconectada");
         }
         long espera = getSharedPreferences("cfg", 0).getInt("min", 5) * 60000L;
         if (sonando) {
@@ -127,7 +127,7 @@ public class Vigia extends Service {
         } catch (android.content.pm.PackageManager.NameNotFoundException e) { return p; }
     }
 
-    void probarAviso() { avisar("Así se ven los avisos de Pantalla Negra"); }
+    void probarAviso() { avisar("Así se ven los avisos de Centro TV"); }
 
     void probar() { prueba = true; poner(true); }
 

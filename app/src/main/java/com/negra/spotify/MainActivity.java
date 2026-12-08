@@ -30,11 +30,15 @@ public class MainActivity extends Activity {
         LinearLayout raiz = columna();
         raiz.setGravity(Gravity.CENTER_HORIZONTAL);
         raiz.setPadding(dp(24), dp(20), dp(24), dp(20));
-        texto(raiz, "\u263E  Pantalla Negra", 28, 0xFFFFFFFF);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.icono);
+        raiz.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        texto(raiz, "Centro TV", 28, 0xFFFFFFFF);
+        texto(raiz, "Pantalla  ·  Aplicaciones  ·  Ajustes", 13, 0xFFA5B4FC);
         LinearLayout fila = new LinearLayout(this);
         raiz.addView(fila);
 
-        LinearLayout a = tarjeta(fila, "Pantalla negra");
+        LinearLayout a = tarjeta(fila, "\u263E  Pantalla");
         on = boton(a, () -> { p.edit().putBoolean("on", !p.getBoolean("on", true)).apply(); servicio(); });
         apps = boton(a, () -> elegir("apps", "¿Con qué apps se oscurece?"));
         tiempo = boton(a, () -> {
@@ -42,9 +46,8 @@ public class MainActivity extends Activity {
             p.edit().putInt("min", m == 1 ? 5 : m == 5 ? 10 : m == 10 ? 15 : 1).apply();
         });
         boton(a, () -> { if (Vigia.activo != null) Vigia.activo.probar(); }).setText("Oscurecer ahora");
-        boton(a, () -> { if (Vigia.activo != null) Vigia.activo.probarAviso(); }).setText("Probar aviso");
 
-        LinearLayout c = tarjeta(fila, "Cerrar apps");
+        LinearLayout c = tarjeta(fila, "\u2715  Aplicaciones");
         cerrar = boton(c, () -> elegir("cerrar", "¿Qué apps quieres cerrar?"));
         auto = boton(c, () -> {
             if (puedeCerrar) p.edit().putBoolean("auto", !p.getBoolean("auto", false)).apply();
@@ -57,17 +60,22 @@ public class MainActivity extends Activity {
         ahora.setText(puedeCerrar ? "Cerrar en segundo plano ahora" : "No disponible en tu Android");
         boton(c, this::forzar).setText("Forzar detención (manual)");
 
-        uso = boton(raiz, () -> abrir(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-        uso.setText("Falta: permitir acceso de uso");
-        encima = boton(raiz, () -> abrir(new Intent(
+        LinearLayout d = tarjeta(fila, "\u2699  Ajustes");
+        boton(d, this::fuentes).setText("Apps desconocidas");
+        boton(d, () -> {
+            aviso("Busca la opción Reiniciar");
+            abrir(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));
+        }).setText("\u21BB Ir a Reiniciar");
+        uso = boton(d, () -> abrir(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        encima = boton(d, () -> abrir(new Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
-        encima.setText("Falta: permitir mostrar sobre otras apps");
-        boton(raiz, this::fuentes).setText("\u2699  Instalar apps desconocidas (ajustes)");
+        boton(d, () -> { if (Vigia.activo != null) Vigia.activo.probarAviso(); }).setText("Probar aviso");
         pie = texto(raiz, "", 12, 0xFF9CA3AF);
 
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
-        sv.setBackgroundColor(0xFF0C0D14);
+        sv.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[] {0xFF1E1642, 0xFF080A12}));
         sv.addView(raiz);
         setContentView(sv);
         on.requestFocus();
@@ -85,8 +93,8 @@ public class MainActivity extends Activity {
         LinearLayout l = columna();
         l.setBackground(fondo(0xFF14151F));
         l.setPadding(dp(12), dp(10), dp(12), dp(10));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(360), -1);
-        lp.setMargins(dp(8), dp(4), dp(8), dp(8));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(284), -1);
+        lp.setMargins(dp(6), dp(4), dp(6), dp(8));
         fila.addView(l, lp);
         texto(l, titulo, 18, 0xFFA78BFA);
         return l;
@@ -114,9 +122,13 @@ public class MainActivity extends Activity {
         Button x = new Button(this);
         x.setAllCaps(false);
         x.setTextColor(0xFFFFFFFF);
+        x.setTextSize(13);
         x.setStateListAnimator(null);
         x.setBackground(fondo(0xFF222436));
-        x.setOnFocusChangeListener((v, f) -> v.setBackground(fondo(f ? 0xFF6D4AE8 : 0xFF222436)));
+        x.setOnFocusChangeListener((v, f) -> {
+            v.setBackground(fondo(f ? 0xFF6D4AE8 : 0xFF222436));
+            v.animate().scaleX(f ? 1.05f : 1f).scaleY(f ? 1.05f : 1f).setDuration(120);
+        });
         x.setOnClickListener(v -> { r.run(); pintar(); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(44));
         lp.setMargins(0, dp(3), 0, dp(3));
@@ -209,8 +221,8 @@ public class MainActivity extends Activity {
     private void pintar() {
         boolean u = getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
             android.os.Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
-        uso.setVisibility(u ? View.GONE : View.VISIBLE);
-        encima.setVisibility(Settings.canDrawOverlays(this) ? View.GONE : View.VISIBLE);
+        uso.setText(u ? "\u2713 Acceso de uso" : "\u26A0 Permitir acceso de uso");
+        encima.setText(Settings.canDrawOverlays(this) ? "\u2713 Mostrar encima" : "\u26A0 Permitir mostrar encima");
         boolean activa = p.getBoolean("on", true);
         on.setText(activa ? "\u25CF Activada" : "\u25CB Desactivada");
         apps.setText("Apps elegidas: " + lista("apps").size());
