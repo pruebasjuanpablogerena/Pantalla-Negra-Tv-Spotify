@@ -17,7 +17,7 @@ public class Vigia extends Service {
     private long desde, revisado;
     private int silencio;
     String ultima = "";
-    private String delante = "";
+    private String delante = "", anterior = "";
     private boolean conectada;
     private final android.content.BroadcastReceiver inicio = new android.content.BroadcastReceiver() {
         @Override public void onReceive(android.content.Context c, Intent i) {
@@ -39,12 +39,13 @@ public class Vigia extends Service {
             .setContentTitle("Pantalla Negra activa").setSmallIcon(R.drawable.icono).build());
         revisado = System.currentTimeMillis() - 12 * 3600000L;
         h.post(ciclo);
+        avisar("Pantalla Negra activada");
         android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(inicio, f, RECEIVER_EXPORTED);
         else registerReceiver(inicio, f);
     }
 
-    @Override public void onDestroy() { unregisterReceiver(inicio); h.removeCallbacks(ciclo); quitar(); activo = null; }
+    @Override public void onDestroy() { unregisterReceiver(inicio); h.removeCallbacks(ciclo); quitar(); activo = null; avisar("Pantalla Negra desactivada"); }
 
     /** Última app abierta, sin contar inicio, protector ni esta app. */
     private void leerApp() {
@@ -68,15 +69,25 @@ public class Vigia extends Service {
 
     private void revisar() {
         leerApp();
+        if (!delante.equals(anterior)) {
+            String salio = anterior;
+            anterior = delante;
+            android.content.SharedPreferences c = getSharedPreferences("cfg", 0);
+            if (c.getBoolean("auto", false)
+                    && c.getStringSet("cerrar", java.util.Collections.<String>emptySet()).contains(salio))
+                h.postDelayed(() -> {
+                    if (!delante.equals(salio))
+                        getSystemService(ActivityManager.class).killBackgroundProcesses(salio);
+                }, 8000);
+        }
         boolean musica = getSystemService(AudioManager.class).isMusicActive();
-        java.util.Set<String> elegidas = Apps.leer(this);
-        boolean deLista = Apps.coincide(elegidas, ultima);
-        boolean sonando = deLista && musica;
-        // conectada: una app elegida abierta, o sonando de fondo
-        boolean ahora = Apps.coincide(elegidas, delante) || sonando;
+        boolean spotify = elegida(ultima);
+        boolean sonando = spotify && musica;
+        // conectada: Spotify abierto, o sonando de fondo
+        boolean ahora = elegida(delante) || sonando;
         if (ahora != conectada) {
             conectada = ahora;
-            avisar(ahora ? "Pantalla Negra conectada" : "Pantalla Negra desconectada");
+            avisar(ahora ? "Pantalla Negra conectada con " + nombre(ultima) : "Pantalla Negra desconectada");
         }
         long espera = getSharedPreferences("cfg", 0).getInt("min", 5) * 60000L;
         if (sonando) {
@@ -102,8 +113,21 @@ public class Vigia extends Service {
         lp.y = 40;
         WindowManager wm = getSystemService(WindowManager.class);
         wm.addView(t, lp);
-        h.postDelayed(() -> wm.removeView(t), 3500);
+        h.postDelayed(() -> wm.removeView(t), 6000);
     }
+
+    private boolean elegida(String p) {
+        return getSharedPreferences("cfg", 0).getStringSet("apps",
+            java.util.Collections.singleton("com.spotify.tv.android")).contains(p);
+    }
+
+    private String nombre(String p) {
+        try {
+            return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(p, 0)).toString();
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) { return p; }
+    }
+
+    void probarAviso() { avisar("Así se ven los avisos de Pantalla Negra"); }
 
     void probar() { prueba = true; poner(true); }
 
