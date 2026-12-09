@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desc_reinicio">Permite que el botón Reiniciar de Centro TV navegue por Ajustes y pulse Reiniciar. Solo actúa unos segundos después de pulsar ese botón.</string>
+</resources>

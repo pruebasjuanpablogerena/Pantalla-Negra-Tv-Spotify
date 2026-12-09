@@ -18,7 +18,12 @@ public class Vigia extends Service {
     private int silencio;
     String ultima = "";
     private String delante = "", anterior = "";
-    private boolean conectada;
+    private boolean conectada, cerrando;
+    private NotificationManager nm;
+    String error = "";
+    boolean musicaOn;
+    int eventos;
+    long restante;
     private final android.content.BroadcastReceiver inicio = new android.content.BroadcastReceiver() {
         @Override public void onReceive(android.content.Context c, Intent i) {
             if (negra) { prueba = false; quitar(); }
@@ -26,17 +31,20 @@ public class Vigia extends Service {
     };
 
     private final Runnable ciclo = new Runnable() {
-        @Override public void run() { revisar(); h.postDelayed(this, 2000); }
+        @Override public void run() {
+            try { revisar(); } catch (Throwable t) { error = t.toString(); }
+            h.postDelayed(this, 2000);
+        }
     };
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public void onCreate() {
         activo = this;
-        NotificationChannel c = new NotificationChannel("v", "Vigilancia", NotificationManager.IMPORTANCE_LOW);
-        getSystemService(NotificationManager.class).createNotificationChannel(c);
-        startForeground(1, new Notification.Builder(this, "v")
-            .setContentTitle("Centro TV activa").setSmallIcon(R.drawable.icono).build());
+        nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("v", "Estado de Centro TV", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("e", "Avisos de Centro TV", NotificationManager.IMPORTANCE_HIGH));
+        startForeground(1, estado());
         revisado = System.currentTimeMillis() - 12 * 3600000L;
         h.post(ciclo);
         avisar("Centro TV activada");
@@ -45,7 +53,7 @@ public class Vigia extends Service {
         else registerReceiver(inicio, f);
     }
 
-    @Override public void onDestroy() { unregisterReceiver(inicio); h.removeCallbacks(ciclo); quitar(); activo = null; avisar("Centro TV desactivada"); }
+    @Override public void onDestroy() { cerrando = true; unregisterReceiver(inicio); h.removeCallbacks(ciclo); quitar(); activo = null; avisar("Centro TV desactivada"); }
 
     /** Última app abierta, sin contar inicio, protector ni esta app. */
     private void leerApp() {
@@ -54,6 +62,7 @@ public class Vigia extends Service {
         UsageEvents.Event e = new UsageEvents.Event();
         while (ev != null && ev.hasNextEvent()) {
             ev.getNextEvent(e);
+            eventos++;
             String p = e.getPackageName();
             if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED)
             {
@@ -81,6 +90,7 @@ public class Vigia extends Service {
                 }, 8000);
         }
         boolean musica = getSystemService(AudioManager.class).isMusicActive();
+        musicaOn = musica;
         boolean spotify = elegida(ultima);
         boolean sonando = spotify && musica;
         // conectada: Spotify abierto, o sonando de fondo
@@ -88,8 +98,11 @@ public class Vigia extends Service {
         if (ahora != conectada) {
             conectada = ahora;
             avisar(ahora ? "Centro TV conectada con " + nombre(ultima) : "Centro TV desconectada");
+            actualizarEstado();
         }
         long espera = getSharedPreferences("cfg", 0).getInt("min", 5) * 60000L;
+        restante = (sonando && vista != null && !negra)
+            ? Math.max(0, (espera - (SystemClock.elapsedRealtime() - desde)) / 1000) : 0;
         if (sonando) {
             silencio = 0;
             if (vista == null) { desde = SystemClock.elapsedRealtime(); poner(false); }
@@ -97,28 +110,32 @@ public class Vigia extends Service {
         } else if (!prueba && vista != null && ++silencio >= 4) quitar();
     }
 
+    private PendingIntent abrirApp() {
+        return PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Notificación fija del panel: lo que está activo en este momento. */
+    private Notification estado() {
+        String t = negra ? "Pantalla oscura mientras suena la música"
+            : conectada ? "Conectada con " + nombre(ultima) : "Activa · esperando música";
+        return new Notification.Builder(this, "v").setContentTitle("Centro TV activa").setContentText(t)
+            .setSmallIcon(R.drawable.icono).setOngoing(true).setContentIntent(abrirApp()).build();
+    }
+
+    private void actualizarEstado() { if (!cerrando) nm.notify(1, estado()); }
+
+    /** Aviso emergente + queda en el panel de notificaciones unos segundos. */
     private void avisar(String texto) {
-        if (!Settings.canDrawOverlays(this)) return;
-        android.widget.TextView t = new android.widget.TextView(this);
-        t.setText(texto);
-        t.setTextSize(18);
-        t.setTextColor(Color.WHITE);
-        t.setBackgroundColor(0xE6178A3E);
-        t.setPadding(40, 20, 40, 20);
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-            PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        lp.y = 40;
-        WindowManager wm = getSystemService(WindowManager.class);
-        wm.addView(t, lp);
-        h.postDelayed(() -> wm.removeView(t), 6000);
+        if (!nm.areNotificationsEnabled()) { error = "Notificaciones bloqueadas: permítelas en la app"; return; }
+        nm.notify(2, new Notification.Builder(this, "e").setContentTitle("Centro TV").setContentText(texto)
+            .setSmallIcon(R.drawable.icono).setAutoCancel(true).setTimeoutAfter(15000)
+            .setContentIntent(abrirApp()).build());
     }
 
     private boolean elegida(String p) {
-        return getSharedPreferences("cfg", 0).getStringSet("apps",
-            java.util.Collections.singleton("com.spotify.tv.android")).contains(p);
+        android.content.SharedPreferences c = getSharedPreferences("cfg", 0);
+        if (!c.contains("apps")) return p.startsWith("com.spotify");
+        return c.getStringSet("apps", java.util.Collections.<String>emptySet()).contains(p);
     }
 
     private String nombre(String p) {
@@ -161,11 +178,13 @@ public class Vigia extends Service {
         vista.setBackgroundColor(oscura ? Color.BLACK : Color.TRANSPARENT);
         if (nueva) wm.addView(vista, lp); else wm.updateViewLayout(vista, lp);
         if (oscura) vista.requestFocus();
+        actualizarEstado();
     }
 
     private void quitar() {
         if (vista != null) getSystemService(WindowManager.class).removeView(vista);
         vista = null;
         negra = false;
+        actualizarEstado();
     }
 }

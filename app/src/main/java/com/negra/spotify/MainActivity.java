@@ -20,7 +20,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
     private SharedPreferences p;
     private TextView pie;
-    private Button on, tiempo, apps, cerrar, auto, uso, encima;
+    private Button on, tiempo, apps, cerrar, auto, uso, encima, acceso, avisos;
     // Android 14 o superior ya no deja cerrar otras apps
     private final boolean puedeCerrar = Build.VERSION.SDK_INT < 34;
 
@@ -62,14 +62,12 @@ public class MainActivity extends Activity {
 
         LinearLayout d = tarjeta(fila, "\u2699  Ajustes");
         boton(d, this::fuentes).setText("Apps desconocidas");
-        boton(d, () -> {
-            aviso("Busca la opción Reiniciar");
-            abrir(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));
-        }).setText("\u21BB Ir a Reiniciar");
+        boton(d, this::reiniciar).setText("\u21BB Ir a Reiniciar");
+        acceso = boton(d, () -> abrir(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         uso = boton(d, () -> abrir(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         encima = boton(d, () -> abrir(new Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
-        boton(d, () -> { if (Vigia.activo != null) Vigia.activo.probarAviso(); }).setText("Probar aviso");
+        avisos = boton(d, this::notificaciones);
         pie = texto(raiz, "", 12, 0xFF9CA3AF);
 
         ScrollView sv = new ScrollView(this);
@@ -79,6 +77,41 @@ public class MainActivity extends Activity {
         sv.addView(raiz);
         setContentView(sv);
         on.requestFocus();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1);
+    }
+
+    @Override public void onRequestPermissionsResult(int c, String[] p2, int[] r) { pintar(); }
+
+    /** Probar notificación; si están bloqueadas, abre el ajuste para permitirlas. */
+    private void notificaciones() {
+        if (getSystemService(NotificationManager.class).areNotificationsEnabled()) {
+            if (Vigia.activo != null) Vigia.activo.probarAviso(); else aviso("Activa primero la pantalla");
+            return;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (ActivityNotFoundException e) {
+            abrir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        }
+    }
+
+    /** Atajo: abre Ajustes y el servicio de accesibilidad te deja en la opción Reiniciar, sin pulsarla. */
+    private void reiniciar() {
+        if (Reinicio.activo == null) {
+            dialogo("Falta un permiso para el atajo")
+                .setMessage("Android no permite abrir la pantalla Reiniciar directamente. Activa \"Centro TV (reinicio)\" "
+                    + "en Accesibilidad y la app te llevará sola hasta la opción Reiniciar.")
+                .setPositiveButton("Activar", (d, w) -> abrir(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton("Ir a Ajustes", (d, w) -> {
+                    aviso("Busca Sistema > Acerca de > Reiniciar");
+                    abrir(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));
+                }).show();
+            return;
+        }
+        Reinicio.activo.empezar();
+        abrir(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
@@ -208,7 +241,9 @@ public class MainActivity extends Activity {
 
     private void servicio() {
         Intent i = new Intent(this, Vigia.class);
-        if (p.getBoolean("on", true)) startForegroundService(i); else stopService(i);
+try {
+            if (p.getBoolean("on", true)) startForegroundService(i); else stopService(i);
+        } catch (RuntimeException e) { aviso("No pudo iniciar: " + e); }
     }
 
     @Override protected void onResume() {
@@ -222,6 +257,9 @@ public class MainActivity extends Activity {
         boolean u = getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
             android.os.Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
         uso.setText(u ? "\u2713 Acceso de uso" : "\u26A0 Permitir acceso de uso");
+        acceso.setText(Reinicio.activo != null ? "\u2713 Atajo de reinicio" : "\u26A0 Activar atajo de reinicio");
+        avisos.setText(getSystemService(NotificationManager.class).areNotificationsEnabled()
+            ? "\u2713 Notificaciones (probar)" : "\u26A0 Permitir notificaciones");
         encima.setText(Settings.canDrawOverlays(this) ? "\u2713 Mostrar encima" : "\u26A0 Permitir mostrar encima");
         boolean activa = p.getBoolean("on", true);
         on.setText(activa ? "\u25CF Activada" : "\u25CB Desactivada");
@@ -230,7 +268,11 @@ public class MainActivity extends Activity {
         cerrar.setText("Apps a cerrar: " + lista("cerrar").size());
         auto.setText(!puedeCerrar ? "Automático: no disponible"
             : "Automático al salir: " + (p.getBoolean("auto", false) ? "SÍ" : "NO"));
-        pie.setText("Última app detectada: " + (Vigia.activo == null || Vigia.activo.ultima.isEmpty()
-            ? "ninguna" : Vigia.activo.ultima));
+Vigia v = Vigia.activo;
+        pie.setText(v == null ? "Servicio: DETENIDO" : "Servicio: activo   Música: " + (v.musicaOn ? "sí" : "no")
+            + "   Eventos leídos: " + v.eventos
+            + "\nÚltima app: " + (v.ultima.isEmpty() ? "ninguna" : v.ultima)
+            + (v.restante > 0 ? "\nSe oscurece en " + v.restante + " s" : "")
+            + (v.error.isEmpty() ? "" : "\nError: " + v.error));
     }
 }
