@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         for (String ruta : new String[] {Settings.ACTION_DEVICE_INFO_SETTINGS, Settings.ACTION_SETTINGS}) {
             try {
                 startActivity(new Intent(ruta));
-                aviso("No hay ruta directa. Busca Reiniciar en Sistema o Acerca de");
+                aviso("Entra a Sistema y pulsa Reiniciar");
                 return;
             } catch (ActivityNotFoundException | SecurityException e) { /* siguiente ruta */ }
         }

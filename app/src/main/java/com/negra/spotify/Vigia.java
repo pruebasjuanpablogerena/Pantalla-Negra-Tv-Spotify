@@ -125,7 +125,28 @@ public class Vigia extends Service {
     private void actualizarEstado() { if (!cerrando) nm.notify(1, estado()); }
 
     /** Aviso emergente + queda en el panel de notificaciones unos segundos. */
+    /** Cartel arriba de la pantalla: no depende de las notificaciones del sistema. */
+    private void banner(String texto) {
+        if (!Settings.canDrawOverlays(this)) return;
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setText(texto);
+        t.setTextSize(18);
+        t.setTextColor(android.graphics.Color.WHITE);
+        t.setBackgroundColor(0xE66D4AE8);
+        t.setPadding(40, 20, 40, 20);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            android.graphics.PixelFormat.TRANSLUCENT);
+        lp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
+        lp.y = 40;
+        WindowManager wm = getSystemService(WindowManager.class);
+        wm.addView(t, lp);
+        h.postDelayed(() -> { try { wm.removeView(t); } catch (RuntimeException e) { /* ya cerrado */ } }, 6000);
+    }
+
     private void avisar(String texto) {
+        banner(texto);
         if (!nm.areNotificationsEnabled()) { error = "Notificaciones bloqueadas: permítelas en la app"; return; }
         nm.notify(2, new Notification.Builder(this, "e").setContentTitle("Centro TV").setContentText(texto)
             .setSmallIcon(R.drawable.icono).setAutoCancel(true).setTimeoutAfter(15000)
