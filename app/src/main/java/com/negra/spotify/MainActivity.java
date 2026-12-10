@@ -20,7 +20,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
     private SharedPreferences p;
     private TextView pie;
-    private Button on, tiempo, apps, cerrar, auto, uso, encima, acceso, avisos;
+    private Button on, tiempo, apps, cerrar, auto, uso, encima, avisos;
     // Android 14 o superior ya no deja cerrar otras apps
     private final boolean puedeCerrar = Build.VERSION.SDK_INT < 34;
 
@@ -63,7 +63,6 @@ public class MainActivity extends Activity {
         LinearLayout d = tarjeta(fila, "\u2699  Ajustes");
         boton(d, this::fuentes).setText("Apps desconocidas");
         boton(d, this::reiniciar).setText("\u21BB Ir a Reiniciar");
-        acceso = boton(d, () -> abrir(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         uso = boton(d, () -> abrir(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         encima = boton(d, () -> abrir(new Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
@@ -97,21 +96,26 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Atajo: abre Ajustes y el servicio de accesibilidad te deja en la opción Reiniciar, sin pulsarla. */
+    /** Prueba rutas hacia "Reiniciar", de la más directa a la más general. La persona pulsa Reiniciar. */
     private void reiniciar() {
-        if (Reinicio.activo == null) {
-            dialogo("Falta un permiso para el atajo")
-                .setMessage("Android no permite abrir la pantalla Reiniciar directamente. Activa \"Centro TV (reinicio)\" "
-                    + "en Accesibilidad y la app te llevará sola hasta la opción Reiniciar.")
-                .setPositiveButton("Activar", (d, w) -> abrir(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
-                .setNegativeButton("Ir a Ajustes", (d, w) -> {
-                    aviso("Busca Sistema > Acerca de > Reiniciar");
-                    abrir(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));
-                }).show();
-            return;
+        String[][] rutas = {
+            {"com.android.tv.settings", "com.android.tv.settings.about.RebootActivity"},
+            {"com.android.tv.settings", "com.android.tv.settings.system.RebootActivity"}};
+        for (String[] r : rutas) {
+            try {
+                startActivity(new Intent().setClassName(r[0], r[1]));
+                aviso("Abierto: pantalla de reinicio");
+                return;
+            } catch (ActivityNotFoundException | SecurityException e) { /* siguiente ruta */ }
         }
-        Reinicio.activo.empezar();
-        abrir(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));
+        for (String ruta : new String[] {Settings.ACTION_DEVICE_INFO_SETTINGS, Settings.ACTION_SETTINGS}) {
+            try {
+                startActivity(new Intent(ruta));
+                aviso("No hay ruta directa. Busca Reiniciar en Sistema o Acerca de");
+                return;
+            } catch (ActivityNotFoundException | SecurityException e) { /* siguiente ruta */ }
+        }
+        aviso("Tu TV no permite abrir los ajustes desde aquí");
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
@@ -257,7 +261,6 @@ try {
         boolean u = getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
             android.os.Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
         uso.setText(u ? "\u2713 Acceso de uso" : "\u26A0 Permitir acceso de uso");
-        acceso.setText(Reinicio.activo != null ? "\u2713 Atajo de reinicio" : "\u26A0 Activar atajo de reinicio");
         avisos.setText(getSystemService(NotificationManager.class).areNotificationsEnabled()
             ? "\u2713 Notificaciones (probar)" : "\u26A0 Permitir notificaciones");
         encima.setText(Settings.canDrawOverlays(this) ? "\u2713 Mostrar encima" : "\u26A0 Permitir mostrar encima");
